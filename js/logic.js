@@ -1,0 +1,100 @@
+// 時刻・並べ替え・レイアウトの計算（画面に依存しない部分）
+// 時刻は「0時からの分」で持つ。24:30 = 1470、29:00 = 1740。
+
+export const TBD = 'TBD';   // 時間未定（出勤のみ）
+export const LAST = 'LAST'; // Last（退勤のみ）
+
+const START = 19 * 60;          // 19:00
+const IN_END = 24 * 60 + 30;    // 24:30
+const OUT_END = 29 * 60;        // 29:00（33:00にするならここを 33 * 60 に）
+const STEP = 30;
+
+export function timeLabel(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+function range(from, to) {
+  const out = [];
+  for (let t = from; t <= to; t += STEP) out.push({ value: t, label: timeLabel(t) });
+  return out;
+}
+
+export const IN_OPTIONS = [{ value: TBD, label: '時間未定' }, ...range(START, IN_END)];
+export const OUT_OPTIONS = [{ value: LAST, label: 'Last' }, ...range(START, OUT_END)];
+
+// select の value（文字列）を内部の値に戻す
+export function parseIn(v) { return v === TBD ? TBD : Number(v); }
+export function parseOut(v) {
+  if (v === '' || v == null) return null;
+  return v === LAST ? LAST : Number(v);
+}
+
+// 出勤する人の情報に問題があればメッセージを返す
+export function validate(entry, name) {
+  if (entry.in === TBD) return null;
+  if (entry.out == null) return `${name}さんの退勤時間を選んでください（決まっていなければ「Last」）。`;
+  if (entry.out !== LAST && entry.out <= entry.in) {
+    return `${name}さんの退勤時間（${timeLabel(entry.out)}）が出勤時間（${timeLabel(entry.in)}）より前になっています。`;
+  }
+  return null;
+}
+
+// entries: [{castId, in, out}]、order: キャストIDの名簿順の配列
+export function sortEntries(entries, order) {
+  const idx = new Map(order.map((id, i) => [id, i]));
+  const rank = (e) => idx.has(e.castId) ? idx.get(e.castId) : Infinity;
+  return [...entries].sort((a, b) => {
+    const at = a.in === TBD, bt = b.in === TBD;
+    if (at !== bt) return at ? 1 : -1;      // 時間未定は後ろ
+    if (!at && a.in !== b.in) return a.in - b.in; // 早い順
+    return rank(a) - rank(b);               // 同じなら名簿順
+  });
+}
+
+// 画像に書く時間の文字
+export function timeText(entry) {
+  if (entry.in === TBD) return '時間未定';
+  const out = entry.out === LAST ? 'L' : timeLabel(entry.out);
+  return `${timeLabel(entry.in)}~${out}`;
+}
+
+// 人数から各行の人数を決める（1行最大3人、上の行を少なく）
+export function rowsFor(n) {
+  if (n <= 0) return [];
+  if (n <= 3) return [n];
+  const rows = Math.ceil(n / 3);
+  const base = Math.floor(n / rows);
+  const extra = n % rows;
+  return Array.from({ length: rows }, (_, i) => (i < rows - extra ? base : base + 1));
+}
+
+// 各写真の枠（x, y, w, h）を返す
+export function layout(n, width = 1080) {
+  const rows = rowsFor(n);
+  if (!rows.length) return { width, height: 0, cells: [] };
+  const maxPerRow = Math.max(...rows);
+  const rowH = Math.round(Math.min((width / maxPerRow) * 1.5, 1350));
+  const cells = [];
+  rows.forEach((count, r) => {
+    for (let c = 0; c < count; c++) {
+      const x = Math.round((width * c) / count);
+      const x2 = Math.round((width * (c + 1)) / count);
+      cells.push({ x, y: r * rowH, w: x2 - x, h: rowH });
+    }
+  });
+  return { width, height: rowH * rows.length, cells };
+}
+
+// 日本時間の今日（yyyy-mm-dd）
+export function todayJST(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+// 「12月12日（土）」
+export function dateLabel(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const w = '日月火水木金土'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${m}月${d}日（${w}）`;
+}

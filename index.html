@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="出勤画像">
+  <meta name="theme-color" content="#fff5fa">
+  <title>出勤画像メーカー</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>出勤画像メーカー</h1>
+  </header>
+
+  <main>
+    <div id="error" class="error" role="alert" hidden></div>
+
+    <!-- 今日の出勤 -->
+    <section id="panel-today" class="panel">
+      <div class="date-box">
+        <label for="date">日付</label>
+        <input type="date" id="date">
+        <span id="date-label" class="date-label"></span>
+        <button type="button" id="today-btn" class="small">今日</button>
+      </div>
+      <p class="hint">名前をタップして「出勤」にし、時間を選んでください。</p>
+      <div id="today-list"></div>
+    </section>
+
+    <!-- キャスト名簿 -->
+    <section id="panel-roster" class="panel" hidden>
+      <form id="add-form" class="card">
+        <h2>キャストを登録</h2>
+        <input type="text" id="new-name" placeholder="キャスト名" maxlength="20" autocomplete="off">
+        <label class="file-btn">
+          <span id="new-photo-name">写真を選ぶ</span>
+          <input type="file" id="new-photo" accept="image/*">
+        </label>
+        <button type="submit" id="add-btn" class="primary">登録する</button>
+      </form>
+
+      <div class="card">
+        <h2>名簿 <span id="roster-count" class="muted"></span></h2>
+        <p class="hint">この順番が、同じ時間の人・時間未定の人の並び順になります。</p>
+        <div id="roster-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>バックアップ</h2>
+        <p class="hint">名簿はこのiPhoneの中だけに保存されます。Safariは長く開かないとデータを消すことがあるので、ときどき書き出しておくと安心です（ホーム画面に追加して使うと消えにくくなります）。</p>
+        <div class="row-btns">
+          <button type="button" id="export" class="small">書き出す</button>
+          <label class="small file-small">読み込む<input type="file" id="import" accept="application/json,.json"></label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="bottom">
+    <div class="make-bar" id="make-bar">
+      <span id="count" class="count">0人</span>
+      <button type="button" id="make" class="primary">画像を作成</button>
+    </div>
+    <nav class="tabs">
+      <button type="button" class="tab active" data-tab="today">今日の出勤</button>
+      <button type="button" class="tab" data-tab="roster">キャスト名簿</button>
+    </nav>
+  </div>
+
+  <!-- プレビュー -->
+  <div id="preview" class="modal" hidden>
+    <div class="modal-body">
+      <p id="preview-date" class="muted"></p>
+      <img id="preview-img" alt="出勤告知画像">
+      <p id="save-hint" class="hint" hidden>保存できない場合は、上の画像を長押しして「"写真"に保存」を選んでください。</p>
+      <div class="row-btns">
+        <button type="button" id="preview-close" class="small">閉じる</button>
+        <button type="button" id="save" class="primary">iPhoneに保存</button>
+      </div>
+      <p class="hint">「iPhoneに保存」→ メニューの「画像を保存」で写真アプリに入ります。</p>
+    </div>
+  </div>
+
+  <!-- 編集 -->
+  <div id="edit" class="modal" hidden>
+    <div class="modal-body">
+      <h2>キャストを編集</h2>
+      <div id="edit-error" class="error" hidden></div>
+      <canvas id="edit-preview" class="edit-preview"></canvas>
+      <label class="field">名前<input type="text" id="edit-name" maxlength="20" autocomplete="off"></label>
+      <label class="field">写真の位置（上下）<input type="range" id="edit-focus" min="0" max="100" step="1"></label>
+      <label class="file-btn"><span>写真を変える</span><input type="file" id="edit-photo" accept="image/*"></label>
+      <div class="row-btns">
+        <button type="button" id="edit-cancel" class="small">やめる</button>
+        <button type="button" id="edit-save" class="primary">保存</button>
+      </div>
+      <button type="button" id="edit-delete" class="danger">このキャストを削除</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
