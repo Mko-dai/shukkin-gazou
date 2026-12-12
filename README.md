@@ -1,7 +1,9 @@
 # 出勤画像メーカー（shukkin-gazou）
 
 ガールズバーの出勤メンバーと時間を選ぶだけで、SNS用の出勤告知画像（写真＋名前＋時間）を作るWebアプリ。
-iPhone の Safari で使う。仕様は [docs/spec.md](docs/spec.md)。
+iPhone の Safari で使う。
+
+**公開URL：https://mko-dai.github.io/shukkin-gazou/**仕様は [docs/spec.md](docs/spec.md)。
 
 ## 使い方
 1. 「キャスト名簿」で名前と顔写真を登録（初回だけ）
