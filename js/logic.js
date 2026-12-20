@@ -60,11 +60,13 @@ export function timeText(entry) {
   return `${timeLabel(entry.in)}~${out}`;
 }
 
-// 人数から各行の人数を決める（1行最大3人、上の行を少なく）
+// 人数から各行の人数を決める（9人までは1行最大3人、上の行を少なく）
 export function rowsFor(n) {
   if (n <= 0) return [];
   if (n <= 3) return [n];
-  const rows = Math.ceil(n / 3);
+  // 10人以上は1行4人まで（画像の高さに上限があるため、行を増やすと写真が横長になる）
+  const perRow = n >= 10 ? 4 : 3;
+  const rows = Math.ceil(n / perRow);
   const base = Math.floor(n / rows);
   const extra = n % rows;
   return Array.from({ length: rows }, (_, i) => (i < rows - extra ? base : base + 1));
@@ -74,8 +76,14 @@ export function rowsFor(n) {
 export function layout(n, width = 1080) {
   const rows = rowsFor(n);
   if (!rows.length) return { width, height: 0, cells: [] };
+  // Instagram のフィードに載る縦横比（横:縦 = 4:5 〜 1.67:1）に収める
   const maxPerRow = Math.max(...rows);
-  const rowH = Math.round(Math.min((width / maxPerRow) * 1.5, 1350));
+  const R = rows.length;
+  const preferred = (width / maxPerRow) * 1.5 * R;
+  const maxH = Math.floor(width * 1.25);       // 4:5（縦長の限界）
+  const minH = Math.ceil(width * 0.6);         // 1.67:1（横長の限界は1.91:1、余裕をとる）
+  const total = Math.min(Math.max(preferred, minH), maxH);
+  const rowH = total >= maxH ? Math.floor(maxH / R) : Math.ceil(total / R);
   const cells = [];
   rows.forEach((count, r) => {
     for (let c = 0; c < count; c++) {

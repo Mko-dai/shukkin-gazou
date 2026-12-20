@@ -8,7 +8,7 @@ iPhone の Safari で使う。
 ## 使い方
 1. 「キャスト名簿」で名前と顔写真を登録（初回だけ）
 2. 「今日の出勤」で出勤する人をタップし、出勤・退勤を選ぶ
-3. 「画像を作成」→「iPhoneに保存」→「画像を保存」
+3. 「画像を作成」→「iPhoneに保存」→「画像を保存」、または「インスタに投稿」（設定は [docs/instagram-setup.md](docs/instagram-setup.md)）
 
 ## 動かし方（パソコンで確認）
 ```
@@ -27,3 +27,5 @@ node tests/logic.test.mjs
 - `js/render.js` … 画像を描く
 - `js/db.js` … 名簿の保存（端末内 IndexedDB）
 - `js/app.js` … 画面の動き
+- `js/instagram.js` … インスタ連携（投稿サーバーとのやりとり）
+- `worker/worker.js` … 投稿サーバー（Cloudflare Worker）

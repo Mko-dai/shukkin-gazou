@@ -50,6 +50,15 @@
       </div>
 
       <div class="card">
+        <h2>インスタ連携</h2>
+        <p class="hint">設定すると、プレビュー画面に「インスタに投稿」ボタンが出ます。サーバーのURLとパスコードは管理している人に聞いてください。</p>
+        <label class="field">サーバーのURL<input type="url" id="ig-server" placeholder="https://xxxx.workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label class="field">投稿パスコード<input type="password" id="ig-pass" autocomplete="off"></label>
+        <button type="button" id="ig-check" class="small">保存して接続を確かめる</button>
+        <p id="ig-status" class="hint"></p>
+      </div>
+
+      <div class="card">
         <h2>バックアップ</h2>
         <p class="hint">名簿はこのiPhoneの中だけに保存されます。Safariは長く開かないとデータを消すことがあるので、ときどき書き出しておくと安心です（ホーム画面に追加して使うと消えにくくなります）。</p>
         <div class="row-btns">
@@ -76,6 +85,11 @@
     <div class="modal-body">
       <p id="preview-date" class="muted"></p>
       <img id="preview-img" alt="出勤告知画像">
+      <div id="ig-box" class="ig-box" hidden>
+        <label class="field">インスタの文章（キャプション）<textarea id="ig-caption" rows="3"></textarea></label>
+        <button type="button" id="ig-post" class="ig-btn">インスタに投稿</button>
+        <p id="ig-result" class="hint" hidden></p>
+      </div>
       <p id="save-hint" class="hint" hidden>保存できない場合は、上の画像を長押しして「"写真"に保存」を選んでください。</p>
       <div class="row-btns">
         <button type="button" id="preview-close" class="small">閉じる</button>

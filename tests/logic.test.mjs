@@ -35,12 +35,15 @@ assert.equal(validate({ in: 24 * 60, out: 25 * 60 }, 'x'), null);
 assert.equal(validate({ in: 24 * 60, out: LAST }, 'x'), null);
 
 // レイアウト
-assert.deepEqual([1,2,3,4,5,6,7,8,9,10].map(rowsFor), [[1],[2],[3],[2,2],[2,3],[3,3],[2,2,3],[2,3,3],[3,3,3],[2,2,3,3]]);
+assert.deepEqual([1,2,3,4,5,6,7,8,9,10].map(rowsFor), [[1],[2],[3],[2,2],[2,3],[3,3],[2,2,3],[2,3,3],[3,3,3],[3,3,4]]);
+assert.deepEqual(rowsFor(12), [4,4,4]);
 for (let n = 1; n <= 12; n++) {
   const L = layout(n);
   assert.equal(L.cells.length, n);
   const area = L.cells.reduce((s, c) => s + c.w * c.h, 0);
   assert.equal(area, L.width * L.height, `隙間なし n=${n}`);
+  const ratio = L.width / L.height;
+  assert.ok(ratio >= 0.8 && ratio <= 1.91, `インスタの縦横比 n=${n} ratio=${ratio}`);
 }
 
 // 日付

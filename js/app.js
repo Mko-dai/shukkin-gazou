@@ -1,6 +1,7 @@
 import { IN_OPTIONS, OUT_OPTIONS, TBD, parseIn, parseOut, validate, sortEntries, timeText, todayJST, dateLabel } from './logic.js';
 import { drawSchedule } from './render.js';
 import * as db from './db.js';
+import * as insta from './instagram.js';
 
 const $ = (sel) => document.querySelector(sel);
 const ATT_KEY = 'shukkin-attendance-v1';
@@ -9,6 +10,7 @@ let casts = [];
 const photoUrls = new Map(); // castId -> objectURL
 let att = loadAttendance();
 let lastImage = null; // { blob, url, fileName }
+let ig = insta.loadSettings();
 
 // ---------- 共通 ----------
 function showError(msg) {
@@ -211,6 +213,7 @@ async function makeImage() {
     lastImage = { blob, url: URL.createObjectURL(blob), fileName: `出勤_${Number(m)}月${Number(d)}日.jpg` };
     $('#preview-img').src = lastImage.url;
     $('#preview-date').textContent = `${dateLabel(att.date)}・${items.length}人`;
+    renderIgBox();
     $('#preview').hidden = false;
   } catch (e) {
     showError(e.message || '画像を作れませんでした。ページを開き直してもう一度試してください。');
@@ -362,6 +365,87 @@ async function removeCast() {
 }
 function alertIn(sel, msg) { const el = $(sel); el.textContent = msg; el.hidden = false; }
 
+// ---------- インスタ連携 ----------
+function setIgStatus(msg, ok) {
+  const el = $('#ig-status');
+  el.textContent = msg;
+  el.className = 'hint ' + (ok === true ? 'ig-ok' : ok === false ? 'ig-ng' : '');
+}
+
+function renderIgSettings() {
+  $('#ig-server').value = ig.server;
+  $('#ig-pass').value = ig.passcode;
+  if (!insta.isConfigured(ig)) setIgStatus('未設定です。');
+  else if (ig.username) setIgStatus(`@${ig.username} とつながっています。`, true);
+  else setIgStatus('');
+}
+
+async function checkIg() {
+  ig.server = insta.normalizeServer($('#ig-server').value);
+  ig.passcode = $('#ig-pass').value.trim();
+  ig.username = '';
+  insta.saveSettings(ig);
+  $('#ig-server').value = ig.server;
+  if (!insta.isConfigured(ig)) { setIgStatus('サーバーのURLとパスコードを両方入れてください。', false); return; }
+  const btn = $('#ig-check');
+  btn.disabled = true;
+  setIgStatus('確認中…');
+  try {
+    ig.username = await insta.checkConnection(ig);
+    insta.saveSettings(ig);
+    setIgStatus(`@${ig.username} とつながっています。`, true);
+  } catch (e) {
+    setIgStatus(e.message, false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderIgBox() {
+  const box = $('#ig-box');
+  box.hidden = !insta.isConfigured(ig);
+  if (box.hidden) return;
+  $('#ig-caption').value = insta.fillCaption(ig.caption, dateLabel(att.date));
+  $('#ig-post').disabled = false;
+  $('#ig-post').textContent = ig.username ? `インスタに投稿（@${ig.username}）` : 'インスタに投稿';
+  $('#ig-result').hidden = true;
+}
+
+async function postToInstagram() {
+  if (!lastImage) return;
+  const caption = $('#ig-caption').value;
+  const who = ig.username ? `@${ig.username}` : '店のアカウント';
+  if (!confirm(`${who} のフィードにこの画像を投稿します。\n投稿すると、すぐにお客さんに見えます。よろしいですか？`)) return;
+  // 次回のために、日付の部分を {日付} に戻して文章を覚えておく
+  ig.caption = caption.replaceAll(dateLabel(att.date), '{日付}');
+  insta.saveSettings(ig);
+
+  const btn = $('#ig-post');
+  const out = $('#ig-result');
+  btn.disabled = true;
+  btn.textContent = '投稿中…（30秒ほどかかります）';
+  out.hidden = true;
+  try {
+    const r = await insta.postImage(ig, lastImage.blob, caption);
+    if (r.username) { ig.username = r.username; insta.saveSettings(ig); }
+    out.className = 'hint ig-ok';
+    out.innerHTML = '';
+    out.append('✓ インスタに投稿しました。');
+    if (r.permalink) {
+      const a = document.createElement('a');
+      a.href = r.permalink; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '投稿を見る';
+      out.append(' ', a);
+    }
+    btn.textContent = '投稿済み';
+  } catch (e) {
+    out.className = 'hint ig-ng';
+    out.textContent = e.message;
+    btn.disabled = false;
+    btn.textContent = 'もう一度投稿する';
+  }
+  out.hidden = false;
+}
+
 // ---------- バックアップ ----------
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -452,6 +536,9 @@ async function init() {
       drawEditPreview();
     } catch (err) { alertIn('#edit-error', err.message); }
   });
+  $('#ig-check').addEventListener('click', checkIg);
+  $('#ig-post').addEventListener('click', postToInstagram);
+  renderIgSettings();
   $('#export').addEventListener('click', exportBackup);
   $('#import').addEventListener('change', importBackup);
 

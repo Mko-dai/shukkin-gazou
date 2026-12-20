@@ -45,7 +45,7 @@ function drawPhoto(ctx, img, cell, focusY) {
 
 function drawLabel(ctx, name, time, cell) {
   const maxW = cell.w * 0.9;
-  const maxSize = Math.min(cell.w * 0.15, 84); // これより大きくしない
+  const maxSize = Math.min(cell.w * 0.15, cell.h * 0.12, 84); // これより大きくしない（顔にかぶらないよう高さでも制限）
   const oneLineMin = cell.w * 0.115;            // 1行だとこれより小さくなるなら2行にする
   const minSize = 22;
   const oneLine = `${name} ${time}`;
