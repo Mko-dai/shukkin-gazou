@@ -2,6 +2,7 @@
 //
 // 必要な設定（Cloudflare の画面で行う）
 //   KV の紐づけ   : 変数名 STORE
+//   環境変数      : APP_ID … Meta アプリのID ／ シークレット APP_SECRET … Meta アプリの app secret（/callback で使う）
 //   （任意）      : IG_USER_ID … 投稿先の Instagram アカウントID（Facebook 側のトークンのとき）
 //   シークレット  : POST_SECRET … アプリに入れる投稿パスコード
 //                   IG_TOKEN    … 最初の Instagram アクセストークン（以後は自動で更新して STORE に保存）
@@ -42,6 +43,11 @@ export default {
         return new Response(buf, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' } });
       }
 
+      // Meta のログインから戻ってくる場所：code を合鍵に交換して保存する
+      if (url.pathname === '/callback' && request.method === 'GET') {
+        return html(await callback(env, url));
+      }
+
       if (url.pathname === '/' && request.method === 'GET') {
         return new Response('shukkin-gazou instagram server: OK', { headers: cors });
       }
@@ -73,6 +79,33 @@ export default {
     ctx.waitUntil(refreshToken(env));
   },
 };
+
+async function callback(env, url) {
+  const err = url.searchParams.get('error_description') || url.searchParams.get('error');
+  if (err) return `連携が取り消されました：${escapeHtml(err)}`;
+  const code = url.searchParams.get('code');
+  if (!code) return 'code がありません。';
+  if (!env.POST_SECRET || url.searchParams.get('state') !== (await sha256(new TextEncoder().encode(env.POST_SECRET))).slice(0, 16)) {
+    return 'state が一致しません。ログイン用のURLから開き直してください。';
+  }
+  if (!env.APP_ID || !env.APP_SECRET) return 'サーバーに APP_ID または APP_SECRET が設定されていません。';
+  const u = new URL(`${FB_GRAPH}/oauth/access_token`);
+  u.searchParams.set('client_id', env.APP_ID);
+  u.searchParams.set('client_secret', env.APP_SECRET);
+  u.searchParams.set('redirect_uri', `${url.origin}/callback`);
+  u.searchParams.set('code', code);
+  const res = await fetch(u);
+  const data = await res.json().catch(() => ({}));
+  if (!data.access_token) return `合鍵の受け取りに失敗しました：${escapeHtml((data.error && data.error.message) || res.status)}`;
+  await env.STORE.put('ig_token', data.access_token);
+  await env.STORE.put('ig_token_refreshed_at', new Date().toISOString());
+  try {
+    const acct = await igAccount(env, data.access_token);
+    return `連携できました：@${escapeHtml(acct.username)}。この画面は閉じてかまいません。`;
+  } catch (e) {
+    return `合鍵は保存しましたが、アカウントの確認でエラー：${escapeHtml(e.message)}`;
+  }
+}
 
 async function post(request, env, url) {
   const token = await getToken(env);
@@ -204,5 +237,9 @@ async function sha256(buf) {
 function json(obj, status, headers) {
   return new Response(JSON.stringify(obj), { status, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
 }
+function html(msg) {
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:24px;font-size:18px">${msg}</body>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
