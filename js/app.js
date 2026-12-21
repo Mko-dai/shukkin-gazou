@@ -1,5 +1,5 @@
-import { IN_OPTIONS, OUT_OPTIONS, TBD, parseIn, parseOut, validate, sortEntries, timeText, todayJST, dateLabel } from './logic.js';
-import { drawSchedule } from './render.js';
+import { STORY_FRAME, IN_OPTIONS, OUT_OPTIONS, TBD, parseIn, parseOut, validate, sortEntries, timeText, todayJST, dateLabel } from './logic.js';
+import { drawSchedule, drawStoryWithFrame } from './render.js';
 import * as db from './db.js';
 import * as insta from './instagram.js';
 
@@ -205,11 +205,14 @@ async function makeImage() {
       }
       items.push({ img, focusY: cast.focusY ?? 0.35, name: cast.name, time: timeText(e) });
     }
-    // フィード用とストーリーズ用を両方作る
+    // フィード用とストーリーズ用を両方作る（ストーリーズは店の枠画像の中に並べる）
+    let frame = null;
+    try { frame = await loadImage(STORY_FRAME.src); } catch (_) { /* 枠が読めなければ枠なしで作る */ }
     const made = {};
     for (const mode of ['story', 'feed']) {
       const canvas = document.createElement('canvas');
-      drawSchedule(canvas, items, 1080, mode);
+      if (mode === 'story' && frame) drawStoryWithFrame(canvas, items, frame);
+      else drawSchedule(canvas, items, 1080, mode);
       const blob = await canvasToBlob(canvas);
       made[mode] = { blob, url: URL.createObjectURL(blob) };
     }

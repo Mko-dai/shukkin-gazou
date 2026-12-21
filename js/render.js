@@ -1,5 +1,5 @@
 // 出勤告知画像を Canvas に描く
-import { layout } from './logic.js';
+import { layout, layoutInBox, STORY_FRAME } from './logic.js';
 
 const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
 
@@ -19,6 +19,27 @@ export function drawSchedule(canvas, items, width = 1080, mode = 'feed') {
     drawPhoto(ctx, item.img, cell, item.focusY ?? 0.35);
     const lift = cell.y + cell.h >= height - 1 ? bottomSafe : 0;
     drawLabel(ctx, item.name, item.time, cell, lift);
+  });
+  return canvas;
+}
+
+// ストーリーズ：店の枠画像（1080×1920 に拡大）の窓の中に写真を並べる
+export function drawStoryWithFrame(canvas, items, frameImg, width = 1080) {
+  const scale = width / STORY_FRAME.w;
+  const height = Math.round((width * 16) / 9);
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fbe3ee';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(frameImg, 0, 0, width, STORY_FRAME.h * scale);
+  const w = STORY_FRAME.win;
+  // 窓のふちに枠画像の灰色が残らないよう、1px だけ外側まで覆う
+  const box = { x: Math.floor(w.x * scale) - 1, y: Math.floor(w.y * scale) - 1, w: Math.ceil(w.w * scale) + 2, h: Math.ceil(w.h * scale) + 2 };
+  const cells = layoutInBox(items.length, box);
+  items.forEach((item, i) => {
+    drawPhoto(ctx, item.img, cells[i], item.focusY ?? 0.35);
+    drawLabel(ctx, item.name, item.time, cells[i]);
   });
   return canvas;
 }

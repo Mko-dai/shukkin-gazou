@@ -95,6 +95,27 @@ function placeCells(rows, width, rowH) {
   return cells;
 }
 
+// ストーリーズの枠画像（assets/story-frame.png）の大きさと、写真を入れる窓の位置（枠画像のピクセル）
+export const STORY_FRAME = { src: 'assets/story-frame.png', w: 941, h: 1672, win: { x: 37, y: 404, w: 870, h: 863 } };
+
+// 決まった四角（box）の中を、フィードと同じ行の分け方ですき間なく埋める
+export function layoutInBox(n, box) {
+  const rows = rowsFor(n);
+  if (!rows.length) return [];
+  const R = rows.length;
+  const cells = [];
+  rows.forEach((count, r) => {
+    const y = Math.round(box.y + (box.h * r) / R);
+    const y2 = Math.round(box.y + (box.h * (r + 1)) / R);
+    for (let c = 0; c < count; c++) {
+      const x = Math.round(box.x + (box.w * c) / count);
+      const x2 = Math.round(box.x + (box.w * (c + 1)) / count);
+      cells.push({ x, y, w: x2 - x, h: y2 - y });
+    }
+  });
+  return cells;
+}
+
 // 各写真の枠（x, y, w, h）を返す。mode: 'feed'（フィード） | 'story'（ストーリーズ 1080×1920）
 export function layout(n, width = 1080, mode = 'feed') {
   if (mode === 'story') {
