@@ -17,7 +17,13 @@ iPhone（出勤画像メーカー）
 - トークンは60日で切れるため、サーバーが毎日自動で更新する
 
 ## 設置状況
-- 2026-12-21：Cloudflare の Worker `shukkin-insta`（https://shukkin-insta.mk0829.workers.dev）、KV `shukkin-insta-store`、POST_SECRET、Cron を設定済み。残りは Meta 側（手順2）
+- 2026-12-21：Cloudflare の Worker `shukkin-insta`（https://shukkin-insta.mk0829.workers.dev）、KV `shukkin-insta-store`、POST_SECRET、Cron を設定済み
+- 2026-12-21：Meta アプリ `shukkin-gazou`（ID 1936794911093413、ビジネスポートフォリオ「出勤画像メーカー」）を作成。@girls_bar_co（IG ID 17841443916243003）をテスター登録・承認
+- 2026-12-21：新しい Meta アプリでは「Instagram ログイン」方式が使えず「統合ログイン」方式になった。開発者画面の「トークンを生成」はログインに戻るだけで使えなかったため、ログインURL → `/callback` で合鍵（システムユーザーのトークン、期限なし）をサーバーが直接受け取る形にした。APP_ID・IG_USER_ID（変数）、APP_SECRET（シークレット）を設定済み。接続確認 OK
+
+### 合鍵を作り直すとき
+店のアカウントで次のURLを開いて許可する（state はパスコードから作る値。パスコードを変えたら作り直す）：
+`https://www.facebook.com/dialog/oauth?client_id=1936794911093413&config_id=4742229429331992&override_default_response_type=true&response_type=code&redirect_uri=https%3A%2F%2Fshukkin-insta.mk0829.workers.dev%2Fcallback&state=<sha256(POST_SECRET)の先頭16文字>`
 
 ## 1. Cloudflare（開発担当が行う）
 1. Cloudflare のアカウントを作る（無料）
