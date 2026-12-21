@@ -16,6 +16,9 @@ iPhone（出勤画像メーカー）
 - 投稿パスコードを知らない人はサーバーを使えない
 - トークンは60日で切れるため、サーバーが毎日自動で更新する
 
+## 設置状況
+- 2026-12-21：Cloudflare の Worker `shukkin-insta`（https://shukkin-insta.mk0829.workers.dev）、KV `shukkin-insta-store`、POST_SECRET、Cron を設定済み。残りは Meta 側（手順2）
+
 ## 1. Cloudflare（開発担当が行う）
 1. Cloudflare のアカウントを作る（無料）
 2. Workers & Pages → 作成 → Worker「shukkin-insta」を作り、`worker/worker.js` の中身を貼って保存・デプロイ
