@@ -2,6 +2,7 @@
 //
 // 必要な設定（Cloudflare の画面で行う）
 //   KV の紐づけ   : 変数名 STORE
+//   （任意）      : IG_USER_ID … 投稿先の Instagram アカウントID（Facebook 側のトークンのとき）
 //   シークレット  : POST_SECRET … アプリに入れる投稿パスコード
 //                   IG_TOKEN    … 最初の Instagram アクセストークン（以後は自動で更新して STORE に保存）
 //   環境変数      : ALLOWED_ORIGIN … https://mko-dai.github.io （省略時もこれ）
@@ -10,7 +11,12 @@
 // しくみ：アプリから JPEG を受け取る → STORE に1時間だけ置き、/img/xxx.jpg で公開
 //        → Instagram がその URL から画像を取りに来る → 投稿
 
-const GRAPH = 'https://graph.instagram.com';
+// トークンの種類で窓口が変わる
+//   IGAA… … Instagram ログインのトークン → graph.instagram.com（60日で切れる → 毎日更新）
+//   それ以外 … Facebook／統合ログインのトークン → graph.facebook.com（IG_USER_ID が必要なことがある）
+const IG_GRAPH = 'https://graph.instagram.com';
+const FB_GRAPH = 'https://graph.facebook.com/v25.0';
+const graphFor = (token) => (token.startsWith('IG') ? IG_GRAPH : FB_GRAPH);
 const IMG_TTL = 60 * 60;        // 画像を置いておく時間（秒）
 const DUP_TTL = 10 * 60;        // 同じ画像の二重投稿を止める時間（秒）
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -48,8 +54,8 @@ export default {
       if (url.pathname === '/status' && request.method === 'GET') {
         const token = await getToken(env);
         if (!token) return json({ connected: false, error: 'Instagram のアクセストークンがまだ設定されていません。' }, 200, cors);
-        const me = await ig(`${GRAPH}/me?fields=user_id,username`, token);
-        return json({ connected: true, username: me.username }, 200, cors);
+        const acct = await igAccount(env, token);
+        return json({ connected: true, username: acct.username }, 200, cors);
       }
 
       if (url.pathname === '/post' && request.method === 'POST') {
@@ -89,8 +95,9 @@ async function post(request, env, url) {
   await env.STORE.put(`img:${id}`, body, { expirationTtl: IMG_TTL });
   const imageUrl = `${url.origin}/img/${id}.jpg`;
 
-  const me = await ig(`${GRAPH}/me?fields=user_id,username`, token);
-  const igId = me.user_id || me.id;
+  const GRAPH = graphFor(token);
+  const me = await igAccount(env, token);
+  const igId = me.id;
 
   // 1. 投稿の下書き（コンテナ）を作る
   const container = await ig(`${GRAPH}/${igId}/media`, token, { image_url: imageUrl, caption });
@@ -142,14 +149,32 @@ async function ig(endpoint, token, params) {
   return data;
 }
 
+// 投稿先の Instagram アカウント { id, username }
+async function igAccount(env, token) {
+  const GRAPH = graphFor(token);
+  if (env.IG_USER_ID) {
+    const a = await ig(`${GRAPH}/${env.IG_USER_ID}?fields=username`, token);
+    return { id: env.IG_USER_ID, username: a.username };
+  }
+  if (GRAPH === IG_GRAPH) {
+    const me = await ig(`${GRAPH}/me?fields=user_id,username`, token);
+    return { id: me.user_id || me.id, username: me.username };
+  }
+  // Facebook のトークン：つながっている Instagram ビジネスアカウントを探す
+  const pages = await ig(`${GRAPH}/me/accounts?fields=instagram_business_account{id,username}`, token);
+  const found = (pages.data || []).map((p) => p.instagram_business_account).find(Boolean);
+  if (!found) throw httpError(400, '投稿先の Instagram アカウントが見つかりません。サーバーに IG_USER_ID を設定してください。');
+  return { id: found.id, username: found.username };
+}
+
 async function getToken(env) {
   return (await env.STORE.get('ig_token')) || env.IG_TOKEN || null;
 }
 
 async function refreshToken(env) {
   const token = await getToken(env);
-  if (!token) return;
-  const u = new URL(`${GRAPH}/refresh_access_token`);
+  if (!token || graphFor(token) !== IG_GRAPH) return; // Facebook 側のトークンは更新不要（または別の方法）
+  const u = new URL(`${IG_GRAPH}/refresh_access_token`);
   u.searchParams.set('grant_type', 'ig_refresh_token');
   u.searchParams.set('access_token', token);
   const res = await fetch(u);
