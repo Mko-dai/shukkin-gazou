@@ -5,7 +5,7 @@ const DEFAULT_CAPTION = '{日付}の出勤メンバーです';
 export function loadSettings() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* 作り直す */ }
-  return { server: '', passcode: '', caption: DEFAULT_CAPTION, username: '', ...(s || {}) };
+  return { server: '', passcode: '', caption: DEFAULT_CAPTION, username: '', target: 'story', ...(s || {}) };
 }
 
 export function saveSettings(s) {
@@ -50,7 +50,8 @@ export async function checkConnection(s) {
 }
 
 // 投稿：{ permalink, username } を返す
-export async function postImage(s, blob, caption) {
-  const q = new URLSearchParams({ caption });
+// type: 'story'（ストーリーズ） | 'feed'（フィード）
+export async function postImage(s, blob, caption, type = 'story') {
+  const q = new URLSearchParams({ caption, type });
   return call(s, `/post?${q}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
 }

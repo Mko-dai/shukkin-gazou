@@ -108,6 +108,7 @@ async function callback(env, url) {
 }
 
 async function post(request, env, url) {
+  const story = url.searchParams.get('type') === 'story';
   const token = await getToken(env);
   if (!token) throw httpError(400, 'Instagram のアクセストークンがまだ設定されていません。');
 
@@ -118,12 +119,12 @@ async function post(request, env, url) {
   if (body.byteLength > MAX_BYTES) throw httpError(400, '画像が大きすぎます（8MBまで）。');
 
   // 同じ画像を続けて投稿しないようにする（ボタンの2度押し対策）
-  const hash = await sha256(body);
+  const hash = (story ? 'story:' : 'feed:') + (await sha256(body));
   if (await env.STORE.get(`dup:${hash}`)) {
     throw httpError(409, 'この画像は数分前に投稿済みです。二重投稿を防ぐため止めました。');
   }
 
-  const caption = (url.searchParams.get('caption') || '').slice(0, 2200);
+  const caption = story ? '' : (url.searchParams.get('caption') || '').slice(0, 2200);
   const id = crypto.randomUUID();
   await env.STORE.put(`img:${id}`, body, { expirationTtl: IMG_TTL });
   const imageUrl = `${url.origin}/img/${id}.jpg`;
@@ -133,7 +134,8 @@ async function post(request, env, url) {
   const igId = me.id;
 
   // 1. 投稿の下書き（コンテナ）を作る
-  const container = await ig(`${GRAPH}/${igId}/media`, token, { image_url: imageUrl, caption });
+  const container = await ig(`${GRAPH}/${igId}/media`, token,
+    story ? { image_url: imageUrl, media_type: 'STORIES' } : { image_url: imageUrl, caption });
 
   // 2. Instagram 側の準備ができるまで待つ
   for (let i = 0; i < 15; i++) {
@@ -155,7 +157,7 @@ async function post(request, env, url) {
     permalink = (await ig(`${GRAPH}/${published.id}?fields=permalink`, token)).permalink || null;
   } catch (_) { /* リンクが取れなくても投稿はできている */ }
 
-  return { ok: true, id: published.id, permalink, username: me.username };
+  return { ok: true, id: published.id, permalink, username: me.username, type: story ? 'story' : 'feed' };
 }
 
 // Instagram API を呼ぶ（params があれば POST）

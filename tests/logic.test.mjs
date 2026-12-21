@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { IN_OPTIONS, OUT_OPTIONS, TBD, LAST, sortEntries, timeText, validate, rowsFor, layout, dateLabel, todayJST } from '../js/logic.js';
+import { storyRowsFor, IN_OPTIONS, OUT_OPTIONS, TBD, LAST, sortEntries, timeText, validate, rowsFor, layout, dateLabel, todayJST } from '../js/logic.js';
 
 // 選択肢
 assert.equal(IN_OPTIONS[0].label, '時間未定');
@@ -44,6 +44,14 @@ for (let n = 1; n <= 12; n++) {
   assert.equal(area, L.width * L.height, `隙間なし n=${n}`);
   const ratio = L.width / L.height;
   assert.ok(ratio >= 0.8 && ratio <= 1.91, `インスタの縦横比 n=${n} ratio=${ratio}`);
+}
+
+// ストーリーズ
+assert.deepEqual([1,2,3,4,5,6,7,9,10,12,13].map(storyRowsFor), [[1],[2],[1,2],[2,2],[1,2,2],[2,2,2],[2,2,3],[3,3,3],[2,2,3,3],[3,3,3,3],[3,3,3,4]]);
+for (let n = 1; n <= 14; n++) {
+  const L = layout(n, 1080, 'story');
+  assert.equal(L.height, 1920);
+  assert.equal(L.cells.reduce((s, c) => s + c.w * c.h, 0), 1080 * 1920, `ストーリーズ隙間なし n=${n}`);
 }
 
 // 日付

@@ -205,13 +205,18 @@ async function makeImage() {
       }
       items.push({ img, focusY: cast.focusY ?? 0.35, name: cast.name, time: timeText(e) });
     }
-    const canvas = document.createElement('canvas');
-    drawSchedule(canvas, items);
-    const blob = await canvasToBlob(canvas);
-    if (lastImage) URL.revokeObjectURL(lastImage.url);
+    // フィード用とストーリーズ用を両方作る
+    const made = {};
+    for (const mode of ['story', 'feed']) {
+      const canvas = document.createElement('canvas');
+      drawSchedule(canvas, items, 1080, mode);
+      const blob = await canvasToBlob(canvas);
+      made[mode] = { blob, url: URL.createObjectURL(blob) };
+    }
+    if (lastImage) { URL.revokeObjectURL(lastImage.story.url); URL.revokeObjectURL(lastImage.feed.url); }
     const [, m, d] = att.date.split('-');
-    lastImage = { blob, url: URL.createObjectURL(blob), fileName: `出勤_${Number(m)}月${Number(d)}日.jpg` };
-    $('#preview-img').src = lastImage.url;
+    lastImage = { ...made, fileName: `出勤_${Number(m)}月${Number(d)}日` };
+    showTarget();
     $('#preview-date').textContent = `${dateLabel(att.date)}・${items.length}人`;
     renderIgBox();
     $('#preview').hidden = false;
@@ -223,9 +228,25 @@ async function makeImage() {
   }
 }
 
+function currentImage() {
+  return lastImage[ig.target === 'feed' ? 'feed' : 'story'];
+}
+
+// 「ストーリーズ／フィード」の切り替えに合わせてプレビューを変える
+function showTarget() {
+  const story = ig.target !== 'feed';
+  document.querySelectorAll('.target-btn').forEach((b) => b.classList.toggle('active', (b.dataset.target === 'story') === story));
+  if (lastImage) $('#preview-img').src = currentImage().url;
+  $('#ig-caption-field').hidden = story; // ストーリーズにはキャプションがない
+  if (!$('#ig-box').hidden) {
+    $('#ig-post').textContent = `${story ? 'ストーリーズ' : 'フィード'}に投稿${ig.username ? `（@${ig.username}）` : ''}`;
+  }
+}
+
 async function saveImage() {
   if (!lastImage) return;
-  const file = new File([lastImage.blob], lastImage.fileName, { type: 'image/jpeg' });
+  const img = currentImage();
+  const file = new File([img.blob], `${lastImage.fileName}${ig.target === 'feed' ? '' : '_ストーリーズ'}.jpg`, { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
@@ -237,8 +258,8 @@ async function saveImage() {
   }
   // 共有メニューが使えないとき：ダウンロード＋長押しの案内
   const a = document.createElement('a');
-  a.href = lastImage.url;
-  a.download = lastImage.fileName;
+  a.href = img.url;
+  a.download = file.name;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -407,18 +428,21 @@ function renderIgBox() {
   if (box.hidden) return;
   $('#ig-caption').value = insta.fillCaption(ig.caption, dateLabel(att.date));
   $('#ig-post').disabled = false;
-  $('#ig-post').textContent = ig.username ? `インスタに投稿（@${ig.username}）` : 'インスタに投稿';
   $('#ig-result').hidden = true;
+  showTarget();
 }
 
 async function postToInstagram() {
   if (!lastImage) return;
-  const caption = $('#ig-caption').value;
+  const story = ig.target !== 'feed';
+  const caption = story ? '' : $('#ig-caption').value;
   const who = ig.username ? `@${ig.username}` : '店のアカウント';
-  if (!confirm(`${who} のフィードにこの画像を投稿します。\n投稿すると、すぐにお客さんに見えます。よろしいですか？`)) return;
-  // 次回のために、日付の部分を {日付} に戻して文章を覚えておく
-  ig.caption = caption.replaceAll(dateLabel(att.date), '{日付}');
-  insta.saveSettings(ig);
+  if (!confirm(`${who} の${story ? 'ストーリーズ' : 'フィード'}にこの画像を投稿します。\n投稿すると、すぐにお客さんに見えます。よろしいですか？`)) return;
+  if (!story) {
+    // 次回のために、日付の部分を {日付} に戻して文章を覚えておく
+    ig.caption = caption.replaceAll(dateLabel(att.date), '{日付}');
+    insta.saveSettings(ig);
+  }
 
   const btn = $('#ig-post');
   const out = $('#ig-result');
@@ -426,11 +450,11 @@ async function postToInstagram() {
   btn.textContent = '投稿中…（30秒ほどかかります）';
   out.hidden = true;
   try {
-    const r = await insta.postImage(ig, lastImage.blob, caption);
+    const r = await insta.postImage(ig, currentImage().blob, caption, story ? 'story' : 'feed');
     if (r.username) { ig.username = r.username; insta.saveSettings(ig); }
     out.className = 'hint ig-ok';
     out.innerHTML = '';
-    out.append('✓ インスタに投稿しました。');
+    out.append(`✓ インスタの${story ? 'ストーリーズ' : 'フィード'}に投稿しました。`);
     if (r.permalink) {
       const a = document.createElement('a');
       a.href = r.permalink; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '投稿を見る';
@@ -538,6 +562,13 @@ async function init() {
   });
   $('#ig-check').addEventListener('click', checkIg);
   $('#ig-post').addEventListener('click', postToInstagram);
+  document.querySelectorAll('.target-btn').forEach((b) => b.addEventListener('click', () => {
+    ig.target = b.dataset.target;
+    insta.saveSettings(ig);
+    $('#ig-result').hidden = true;
+    $('#ig-post').disabled = false;
+    showTarget();
+  }));
   renderIgSettings();
   $('#export').addEventListener('click', exportBackup);
   $('#import').addEventListener('change', importBackup);

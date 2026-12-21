@@ -121,3 +121,8 @@ textarea { min-height: 80px; line-height: 1.5; resize: vertical; }
   background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
 .ig-ok { color: #1f8a4c; }
 .ig-ng { color: #b4234a; }
+
+.target-switch { display: flex; background: #f3eef1; border-radius: 12px; padding: 4px; gap: 4px; }
+.target-btn { flex: 1; min-height: 44px; background: none; color: var(--muted); font-weight: 700; font-size: 15px; border-radius: 9px; }
+.target-btn.active { background: #fff; color: var(--pink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+#preview-img { max-height: 65vh; width: auto; max-width: 100%; margin: 0 auto; }

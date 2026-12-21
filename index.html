@@ -84,9 +84,13 @@
   <div id="preview" class="modal" hidden>
     <div class="modal-body">
       <p id="preview-date" class="muted"></p>
+      <div class="target-switch" role="group" aria-label="画像の形">
+        <button type="button" class="target-btn" data-target="story">ストーリーズ</button>
+        <button type="button" class="target-btn" data-target="feed">フィード</button>
+      </div>
       <img id="preview-img" alt="出勤告知画像">
       <div id="ig-box" class="ig-box" hidden>
-        <label class="field">インスタの文章（キャプション）<textarea id="ig-caption" rows="3"></textarea></label>
+        <label class="field" id="ig-caption-field">インスタの文章（キャプション）<textarea id="ig-caption" rows="3"></textarea></label>
         <button type="button" id="ig-post" class="ig-btn">インスタに投稿</button>
         <p id="ig-result" class="hint" hidden></p>
       </div>

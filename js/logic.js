@@ -72,8 +72,43 @@ export function rowsFor(n) {
   return Array.from({ length: rows }, (_, i) => (i < rows - extra ? base : base + 1));
 }
 
-// 各写真の枠（x, y, w, h）を返す
-export function layout(n, width = 1080) {
+// ストーリーズ用（縦長 9:16）の行の分け方：6人までは1行2人、12人までは1行3人、それ以上は1行4人
+export function storyRowsFor(n) {
+  if (n <= 0) return [];
+  if (n === 1) return [1];
+  const perRow = n <= 6 ? 2 : n <= 12 ? 3 : 4;
+  const rows = Math.ceil(n / perRow);
+  const base = Math.floor(n / rows);
+  const extra = n % rows;
+  return Array.from({ length: rows }, (_, i) => (i < rows - extra ? base : base + 1));
+}
+
+function placeCells(rows, width, rowH) {
+  const cells = [];
+  rows.forEach((count, r) => {
+    for (let c = 0; c < count; c++) {
+      const x = Math.round((width * c) / count);
+      const x2 = Math.round((width * (c + 1)) / count);
+      cells.push({ x, y: r * rowH, w: x2 - x, h: rowH });
+    }
+  });
+  return cells;
+}
+
+// 各写真の枠（x, y, w, h）を返す。mode: 'feed'（フィード） | 'story'（ストーリーズ 1080×1920）
+export function layout(n, width = 1080, mode = 'feed') {
+  if (mode === 'story') {
+    const rows = storyRowsFor(n);
+    if (!rows.length) return { width, height: 0, cells: [] };
+    const height = Math.round((width * 16) / 9);
+    const rowH = Math.floor(height / rows.length);
+    const cells = placeCells(rows, width, rowH);
+    // 割り切れない端数は最後の行に足す
+    const last = rows.length - 1;
+    const rest = height - rowH * rows.length;
+    cells.forEach((c) => { if (c.y === last * rowH) c.h += rest; });
+    return { width, height, cells };
+  }
   const rows = rowsFor(n);
   if (!rows.length) return { width, height: 0, cells: [] };
   // Instagram のフィードに載る縦横比（横:縦 = 4:5 〜 1.67:1）に収める
@@ -84,15 +119,7 @@ export function layout(n, width = 1080) {
   const minH = Math.ceil(width * 0.6);         // 1.67:1（横長の限界は1.91:1、余裕をとる）
   const total = Math.min(Math.max(preferred, minH), maxH);
   const rowH = total >= maxH ? Math.floor(maxH / R) : Math.ceil(total / R);
-  const cells = [];
-  rows.forEach((count, r) => {
-    for (let c = 0; c < count; c++) {
-      const x = Math.round((width * c) / count);
-      const x2 = Math.round((width * (c + 1)) / count);
-      cells.push({ x, y: r * rowH, w: x2 - x, h: rowH });
-    }
-  });
-  return { width, height: rowH * rows.length, cells };
+  return { width, height: rowH * rows.length, cells: placeCells(rows, width, rowH) };
 }
 
 // 日本時間の今日（yyyy-mm-dd）

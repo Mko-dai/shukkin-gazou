@@ -4,8 +4,10 @@ import { layout } from './logic.js';
 const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
 
 // items: [{img: HTMLImageElement|ImageBitmap, focusY: 0..1, name, time}]
-export function drawSchedule(canvas, items, width = 1080) {
-  const { height, cells } = layout(items.length, width);
+// mode: 'feed' | 'story'。ストーリーズは画面下の「メッセージを送信」欄に文字が隠れないよう、一番下の行の文字を上げる
+export function drawSchedule(canvas, items, width = 1080, mode = 'feed') {
+  const { height, cells } = layout(items.length, width, mode);
+  const bottomSafe = mode === 'story' ? Math.round(height * 0.09) : 0;
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
@@ -15,7 +17,8 @@ export function drawSchedule(canvas, items, width = 1080) {
   items.forEach((item, i) => {
     const cell = cells[i];
     drawPhoto(ctx, item.img, cell, item.focusY ?? 0.35);
-    drawLabel(ctx, item.name, item.time, cell);
+    const lift = cell.y + cell.h >= height - 1 ? bottomSafe : 0;
+    drawLabel(ctx, item.name, item.time, cell, lift);
   });
   return canvas;
 }
@@ -43,7 +46,7 @@ function drawPhoto(ctx, img, cell, focusY) {
   ctx.restore();
 }
 
-function drawLabel(ctx, name, time, cell) {
+function drawLabel(ctx, name, time, cell, lift = 0) {
   const maxW = cell.w * 0.9;
   const maxSize = Math.min(cell.w * 0.15, cell.h * 0.12, 84); // これより大きくしない（顔にかぶらないよう高さでも制限）
   const oneLineMin = cell.w * 0.115;            // 1行だとこれより小さくなるなら2行にする
@@ -67,7 +70,7 @@ function drawLabel(ctx, name, time, cell) {
   const lineH = size * 1.15;
   const pad = Math.max(cell.h * 0.035, 12);
   const cx = cell.x + cell.w / 2;
-  let y = cell.y + cell.h - pad - lineH * (lines.length - 1);
+  let y = cell.y + cell.h - pad - lift - lineH * (lines.length - 1);
 
   ctx.save();
   ctx.textAlign = 'center';
