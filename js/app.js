@@ -248,8 +248,9 @@ function showTarget() {
 
 async function saveImage() {
   if (!lastImage) return;
-  const img = currentImage();
-  const file = new File([img.blob], `${lastImage.fileName}${ig.target === 'feed' ? '' : '_ストーリーズ'}.jpg`, { type: 'image/jpeg' });
+  // 保存は、切り替えに関係なくいつも「顔写真のみ」の画像（ポケパラなどに載せるため。枠や案内文は入れない）
+  const img = lastImage.feed;
+  const file = new File([img.blob], `${lastImage.fileName}.jpg`, { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
